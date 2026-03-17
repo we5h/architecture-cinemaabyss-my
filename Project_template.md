@@ -59,6 +59,8 @@
 
 Необходимые тесты для проверки этого API вызываются при запуске npm run test:local из папки tests/postman 
 Приложите скриншот тестов и скриншот состояния топиков Kafka из UI http://localhost:8090 
+![test_result.png](screenshots%2Ftest_result.png)
+![kafka_topics.png](screenshots%2Fkafka_topics.png)
 
 # Задание 3
 
