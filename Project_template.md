@@ -277,6 +277,9 @@ cat .docker/config.json | base64
 
 #### Шаг 3
 Добавьте сюда скриншота вывода при вызове https://cinemaabyss.example.com/api/movies и  скриншот вывода event-service после вызова тестов.
+![request-results.png](screenshots%2Frequest-results.png)
+
+![request-results.png](screenshots%2Frequest-results.png)
 
 
 # Задание 4
