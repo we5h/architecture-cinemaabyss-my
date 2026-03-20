@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
       - name: monolith
-        image:  ghcr.io/db-exp/cinemaabysstest/monolith:latest
+        image: ghcr.io/we5h/architecture-cinemaabyss-my/monolith:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 8080

@@ -1,0 +1,133 @@
+@startuml
+title Kinobezdna Container Diagram (To-Be, colored relations)
+top to bottom direction
+
+!includeurl https://raw.githubusercontent.com/RicardoNiepel/C4-PlantUML/master/C4_Container.puml
+
+' ===== Relation tags =====
+' black
+AddRelTag("client", $textColor="#111111", $lineColor="#111111")
+' cyan
+AddRelTag("bff", $textColor="#0057D9", $lineColor="#0057D9")
+' violet
+AddRelTag("internal", $textColor="#6A00FF", $lineColor="#6A00FF")
+' green
+AddRelTag("db", $textColor="#00A63E", $lineColor="#00A63E")
+' orange
+AddRelTag("kafka", $textColor="#FF7A00", $lineColor="#FF7A00")
+' pink
+AddRelTag("amqp", $textColor="#FF00AA", $lineColor="#FF00AA")
+' brown
+AddRelTag("s3", $textColor="#8B5A00", $lineColor="#8B5A00")
+' red
+AddRelTag("external", $textColor="#E00000", $lineColor="#E00000")
+
+Person(user, "User", "Uses the streaming platform from web, mobile devices and Smart TV")
+Person(admin, "Admin/Operator", "Operates content, subscriptions and integrations")
+
+System_Ext(PaymentProvider, "External Payment Provider", "Processes payments")
+System_Ext(RecommendationSystem, "External Recommendation System", "Builds personalized recommendations and communicates via AMQP")
+System_Ext(LoyaltySystems, "Loyalty / Marketplace Partners", "External loyalty programs, marketplaces, promo integrations")
+System_Ext(OpenContentProviders, "Open Content / Partner Sources", "External sources of content and metadata")
+
+System_Boundary(KinobezdnaSystem, "Kinobezdna Platform") {
+
+  Container(KongGateway, "Kong API Gateway", "Kong", "Single entry point. Routing, authentication, rate limiting, canary and traffic splitting")
+  Container(WebBFF, "Web BFF", "Go", "Adapts API for web clients")
+  Container(MobileBFF, "Mobile BFF", "Go", "Adapts API for mobile clients")
+  Container(TvBFF, "Smart TV BFF", "Go", "Adapts API for Smart TV clients")
+
+  Container(UserService, "UserService", "Go", "Domain: Users. Authentication, authorization, tokens, profile, settings, sessions")
+  Container(CatalogService, "CatalogService", "Go", "Domain: Catalog. Movie cards, availability, search, aggregation of content information")
+  Container(MetadataService, "MetadataService", "Go", "Domain: Metadata. Genres, actors, external ratings, movie metadata")
+  Container(PlaybackService, "PlaybackService", "Go", "Domain: Playback. Access checks, issuing playback links, content source orchestration")
+  Container(SubscriptionService, "SubscriptionService", "Go", "Domain: Subscription. Plans, subscriptions, discounts, promo codes, payment orchestration")
+  Container(FavoritesService, "FavoritesService", "Go", "Domain: Favorites. User folders and favorites lists")
+  Container(RatingService, "RatingService", "Go", "Domain: Ratings. User movie ratings")
+  Container(PartnerIntegrationService, "PartnerIntegrationService", "Go", "Domain: Partner Integrations. Loyalty systems, marketplaces, promo mechanics")
+  Container(RecommendationAdapterService, "RecommendationAdapterService", "Go", "Domain: Recommendations Integration. Bridges internal events and external recommendation engine")
+
+  Container(KafkaBus, "Event Bus", "Kafka", "Internal asynchronous messaging, domain events, integration events")
+  Container(MovieStorage, "Movie Storage", "S3", "Stores video files, posters, subtitles and related media assets")
+
+  rectangle "PostgreSQL Cluster" as Database {
+    package "Cluster" {
+      database "UserDB" as userdb
+      database "CatalogDB" as catalogdb
+      database "MetadataDB" as metadatadb
+      database "PlaybackDB" as playbackdb
+      database "SubscriptionDB" as subscriptiondb
+      database "FavoritesDB" as favoritesdb
+      database "RatingDB" as ratingdb
+      database "PartnerDB" as partnerdb
+      database "RecommendationDB" as recommendationdb
+    }
+  }
+}
+
+Rel(user, KongGateway, "Uses the system", "HTTPS", $tags="client")
+Rel(admin, KongGateway, "Uses admin/API entry point", "HTTPS", $tags="client")
+
+Rel(KongGateway, WebBFF, "Routes web requests", "HTTP/REST", $tags="bff")
+Rel(KongGateway, MobileBFF, "Routes mobile requests", "HTTP/REST", $tags="bff")
+Rel(KongGateway, TvBFF, "Routes Smart TV requests", "HTTP/REST", $tags="bff")
+
+Rel(WebBFF, UserService, "Authentication, profile, settings", "HTTP/REST", $tags="bff")
+Rel(WebBFF, CatalogService, "Catalog and search", "HTTP/REST", $tags="bff")
+Rel(WebBFF, PlaybackService, "Start playback", "HTTP/REST", $tags="bff")
+Rel(WebBFF, SubscriptionService, "Subscriptions, discounts, payments", "HTTP/REST", $tags="bff")
+Rel(WebBFF, FavoritesService, "Favorites and folders", "HTTP/REST", $tags="bff")
+Rel(WebBFF, RatingService, "Movie ratings", "HTTP/REST", $tags="bff")
+Rel(WebBFF, RecommendationAdapterService, "Personal recommendations", "HTTP/REST", $tags="bff")
+
+Rel(MobileBFF, UserService, "Authentication, profile, settings", "HTTP/REST", $tags="bff")
+Rel(MobileBFF, CatalogService, "Catalog and search", "HTTP/REST", $tags="bff")
+Rel(MobileBFF, PlaybackService, "Start playback", "HTTP/REST", $tags="bff")
+Rel(MobileBFF, SubscriptionService, "Subscriptions, discounts, payments", "HTTP/REST", $tags="bff")
+Rel(MobileBFF, FavoritesService, "Favorites and folders", "HTTP/REST", $tags="bff")
+Rel(MobileBFF, RatingService, "Movie ratings", "HTTP/REST", $tags="bff")
+Rel(MobileBFF, RecommendationAdapterService, "Personal recommendations", "HTTP/REST", $tags="bff")
+
+Rel(TvBFF, UserService, "Authentication, profile, settings", "HTTP/REST", $tags="bff")
+Rel(TvBFF, CatalogService, "Catalog and search", "HTTP/REST", $tags="bff")
+Rel(TvBFF, PlaybackService, "Start playback", "HTTP/REST", $tags="bff")
+Rel(TvBFF, SubscriptionService, "Subscription validation", "HTTP/REST", $tags="bff")
+Rel(TvBFF, FavoritesService, "Favorites and folders", "HTTP/REST", $tags="bff")
+Rel(TvBFF, RecommendationAdapterService, "Personal recommendations", "HTTP/REST", $tags="bff")
+
+Rel(CatalogService, MetadataService, "Fetches movie metadata", "HTTP/REST", $tags="internal")
+Rel(PlaybackService, CatalogService, "Checks content availability and entitlement context", "HTTP/REST", $tags="internal")
+Rel(PlaybackService, SubscriptionService, "Checks active subscription / access rights", "HTTP/REST", $tags="internal")
+Rel(SubscriptionService, PartnerIntegrationService, "Applies discounts / partner benefits", "HTTP/REST", $tags="internal")
+
+Rel(UserService, userdb, "Reads/Writes identity and profile data", "SQL", $tags="db")
+Rel(CatalogService, catalogdb, "Reads/Writes catalog data", "SQL", $tags="db")
+Rel(MetadataService, metadatadb, "Reads/Writes movie metadata", "SQL", $tags="db")
+Rel(PlaybackService, playbackdb, "Reads/Writes playback sessions and audit data", "SQL", $tags="db")
+Rel(SubscriptionService, subscriptiondb, "Reads/Writes subscriptions, discounts and payment state", "SQL", $tags="db")
+Rel(FavoritesService, favoritesdb, "Reads/Writes favorites and folders", "SQL", $tags="db")
+Rel(RatingService, ratingdb, "Reads/Writes user ratings", "SQL", $tags="db")
+Rel(PartnerIntegrationService, partnerdb, "Reads/Writes partner integration state", "SQL", $tags="db")
+Rel(RecommendationAdapterService, recommendationdb, "Reads/Writes recommendation snapshots", "SQL", $tags="db")
+
+Rel(PlaybackService, MovieStorage, "Reads media objects / generates signed URLs", "S3 API", $tags="s3")
+Rel(CatalogService, MovieStorage, "Reads posters, previews, subtitles metadata", "S3 API", $tags="s3")
+
+Rel(UserService, KafkaBus, "Publishes/subscribes events", "Kafka", $tags="kafka")
+Rel(CatalogService, KafkaBus, "Publishes/subscribes events", "Kafka", $tags="kafka")
+Rel(MetadataService, KafkaBus, "Publishes metadata change events", "Kafka", $tags="kafka")
+Rel(SubscriptionService, KafkaBus, "Publishes subscription/payment events", "Kafka", $tags="kafka")
+Rel(FavoritesService, KafkaBus, "Publishes favorite/folder events", "Kafka", $tags="kafka")
+Rel(RatingService, KafkaBus, "Publishes rating events", "Kafka", $tags="kafka")
+Rel(PartnerIntegrationService, KafkaBus, "Publishes partner events", "Kafka", $tags="kafka")
+Rel(RecommendationAdapterService, KafkaBus, "Consumes user activity and publishes recommendation events", "Kafka", $tags="kafka")
+
+Rel(RecommendationAdapterService, RecommendationSystem, "Sends requests and receives recommendations", "AMQP", $tags="amqp")
+
+Rel(SubscriptionService, PaymentProvider, "Creates and tracks payments", "HTTPS", $tags="external")
+Rel(PartnerIntegrationService, LoyaltySystems, "Synchronizes loyalty, promo and marketplace data", "HTTPS/REST", $tags="external")
+Rel(MetadataService, OpenContentProviders, "Imports movie metadata", "HTTPS/REST", $tags="external")
+Rel(PlaybackService, OpenContentProviders, "Gets external content references when needed", "HTTPS/REST", $tags="external")
+
+SHOW_LEGEND()
+@enduml

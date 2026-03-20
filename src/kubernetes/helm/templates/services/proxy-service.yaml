@@ -1,9 +1,8 @@
-{{- if .Values.proxyService.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: proxy-service
-  namespace: {{ .Values.global.namespace }}
+  namespace: {{ .Release.Namespace }}
   labels:
     app: proxy-service
     app.kubernetes.io/name: {{ include "cinemaabyss.name" . }}
@@ -13,30 +12,70 @@ spec:
   selector:
     matchLabels:
       app: proxy-service
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
   template:
     metadata:
       labels:
         app: proxy-service
     spec:
+      imagePullSecrets:
+        - name: dockerconfigjson
       containers:
-      - name: proxy-service
-        ..... тут
+        - name: proxy-service
+          image: "{{ .Values.proxyService.image.repository }}:{{ .Values.proxyService.image.tag }}"
+          imagePullPolicy: {{ .Values.proxyService.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.proxyService.service.targetPort }}
+          env:
+            - name: PORT
+              value: "{{ .Values.proxyService.service.targetPort }}"
+            - name: MONOLITH_URL
+              value: "http://monolith:{{ .Values.monolith.service.port }}"
+            - name: MOVIES_SERVICE_URL
+              value: "http://movies-service:{{ .Values.moviesService.service.port }}"
+            - name: EVENTS_SERVICE_URL
+              value: "http://events-service:{{ .Values.eventsService.service.port }}"
+            - name: GRADUAL_MIGRATION
+              value: "{{ .Values.config.gradualMigration }}"
+            - name: MOVIES_MIGRATION_PERCENT
+              valueFrom:
+                configMapKeyRef:
+                  name: cinemaabyss-config
+                  key: MOVIES_MIGRATION_PERCENT
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.proxyService.service.targetPort }}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.proxyService.service.targetPort }}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: {{ .Values.proxyService.resources.limits.cpu }}
+              memory: {{ .Values.proxyService.resources.limits.memory }}
+            requests:
+              cpu: {{ .Values.proxyService.resources.requests.cpu }}
+              memory: {{ .Values.proxyService.resources.requests.memory }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: proxy-service
-  namespace: {{ .Values.global.namespace }}
+  namespace: {{ .Release.Namespace }}
   labels:
     app: proxy-service
     app.kubernetes.io/name: {{ include "cinemaabyss.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
+  type: {{ .Values.proxyService.service.type }}
   selector:
-    ... и тут
-{{- end }}
+    app: proxy-service
+  ports:
+    - name: http
+      protocol: TCP
+      port: {{ .Values.proxyService.service.port }}
+      targetPort: {{ .Values.proxyService.service.targetPort }}
